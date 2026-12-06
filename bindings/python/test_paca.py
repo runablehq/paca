@@ -104,6 +104,28 @@ class TestPacaPythonBindings(unittest.TestCase):
         with self.assertRaises(paca.PacaError):
             paca.decompress(os.urandom(64))
 
+    def test_original_crc_mismatch_rejection(self) -> None:
+        def crc32c(data: bytes) -> int:
+            crc = 0xFFFFFFFF
+            for x in data:
+                crc ^= x
+                for _ in range(8):
+                    crc = (crc >> 1) ^ (0x82F63B78 if crc & 1 else 0)
+            return crc ^ 0xFFFFFFFF
+
+        raw = b"original-crc-payload-" * 1024
+        for lvl in (3, 9, 10):
+            comp = paca.compress(raw, level=lvl)
+            self.assertEqual(paca.decompress(comp), raw)
+            # Flip the stored original-data CRC32C and re-sign the header CRC.
+            bad = bytearray(comp)
+            for i in range(16, 20):
+                bad[i] ^= 0xFF
+            bad[28:32] = crc32c(bytes(bad[:28])).to_bytes(4, "little")
+            self.assertEqual(paca.decompressed_size(bad), len(raw))
+            with self.assertRaises(paca.PacaError):
+                paca.decompress(bad)
+
     def test_invalid_arguments(self) -> None:
         with self.assertRaises(ValueError):
             paca.compress(b"abc", level=0)

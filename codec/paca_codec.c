@@ -1632,7 +1632,8 @@ size_t paca_decompress(const uint8_t *src, size_t src_len,
         } else if (hdr.blk_log2 == PACA_ULTRA_MODE_LZ) {
             res = paca_ultra_lz_decompress(src + PACA_HEADER_SIZE, src_len - PACA_HEADER_SIZE, dst, orig_size);
         }
-        return (res == orig_size) ? orig_size : PACA_ERROR;
+        if (res != orig_size) return PACA_ERROR;
+        return (paca_crc32c(dst, orig_size) == hdr.orig_crc32) ? orig_size : PACA_ERROR;
     }
 
     if (!g_dec_reuse) {
@@ -1857,6 +1858,6 @@ size_t paca_decompress(const uint8_t *src, size_t src_len,
     free(bcj_run.blks);
 
     if (out_pos != orig_size || in_pos != src_len) return PACA_ERROR;
-    (void)hdr.orig_crc32;
+    if (paca_crc32c(dst, orig_size) != hdr.orig_crc32) return PACA_ERROR;
     return orig_size;
 }
