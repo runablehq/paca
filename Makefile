@@ -86,12 +86,20 @@ test: test-c test-cpp test-python test-rust test-go
 
 test-c:
 	@echo "==> [C CLI] Round-trip & corruption smoke test"
-	@tmp=$$(mktemp -d); \
+	@tmp=$$(mktemp -d) || exit 1; \
+	trap 'rm -rf "$$tmp"' EXIT; \
 	printf "PACA C CLI smoke test payload — repeated repeated repeated 0123456789\n" > "$$tmp/in.bin"; \
-	./codec/paca -3 c "$$tmp/in.bin" "$$tmp/out.paca"; \
-	./codec/paca d "$$tmp/out.paca" "$$tmp/dec.bin"; \
-	cmp -s "$$tmp/in.bin" "$$tmp/dec.bin"; \
-	rm -rf "$$tmp"; \
+	./codec/paca -3 c "$$tmp/in.bin" "$$tmp/out.paca" \
+		|| { echo "    FAIL (C CLI compress)"; exit 1; }; \
+	./codec/paca d "$$tmp/out.paca" "$$tmp/dec.bin" \
+		|| { echo "    FAIL (C CLI decompress)"; exit 1; }; \
+	cmp -s "$$tmp/in.bin" "$$tmp/dec.bin" \
+		|| { echo "    FAIL (C CLI round-trip)"; exit 1; }; \
+	cp "$$tmp/out.paca" "$$tmp/bad.paca"; \
+	printf '\377' | dd of="$$tmp/bad.paca" bs=1 seek=$$(($$(wc -c < "$$tmp/out.paca") - 1)) conv=notrunc 2>/dev/null; \
+	if ./codec/paca d "$$tmp/bad.paca" "$$tmp/bad.bin" 2>/dev/null; then \
+		echo "    FAIL (C CLI accepted a corrupted stream)"; exit 1; \
+	fi; \
 	echo "    PASS (C CLI round-trip)"
 
 test-cpp:
