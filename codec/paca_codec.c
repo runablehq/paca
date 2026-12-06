@@ -422,9 +422,9 @@ static PACA_THREAD_LOCAL paca_lz_reuse_t *g_tls_enc_try = NULL;
 static PACA_THREAD_LOCAL paca_lz_reuse_t *g_tls_enc_win = NULL;
 
 static bool ensure_enc_reuse_bufs(void) {
-    if (!g_tls_enc_cur) g_tls_enc_cur = (paca_lz_reuse_t *)calloc(1, sizeof(paca_lz_reuse_t));
-    if (!g_tls_enc_try) g_tls_enc_try = (paca_lz_reuse_t *)calloc(1, sizeof(paca_lz_reuse_t));
-    if (!g_tls_enc_win) g_tls_enc_win = (paca_lz_reuse_t *)calloc(1, sizeof(paca_lz_reuse_t));
+    if (!g_tls_enc_cur) g_tls_enc_cur = (paca_lz_reuse_t *)pf_aligned_calloc(64, sizeof(paca_lz_reuse_t));
+    if (!g_tls_enc_try) g_tls_enc_try = (paca_lz_reuse_t *)pf_aligned_calloc(64, sizeof(paca_lz_reuse_t));
+    if (!g_tls_enc_win) g_tls_enc_win = (paca_lz_reuse_t *)pf_aligned_calloc(64, sizeof(paca_lz_reuse_t));
     return (g_tls_enc_cur && g_tls_enc_try && g_tls_enc_win);
 }
 
@@ -439,9 +439,9 @@ static PACA_THREAD_LOCAL pf_reuse_t  *g_tls_pf_try    = NULL;
 static PACA_THREAD_LOCAL pf_reuse_t  *g_tls_pf_win    = NULL;
 
 static bool ensure_pf_enc_tls(int level) {
-    if (!g_tls_pf_cur)   g_tls_pf_cur   = (pf_reuse_t *)calloc(1, sizeof(pf_reuse_t));
-    if (!g_tls_pf_try)   g_tls_pf_try   = (pf_reuse_t *)calloc(1, sizeof(pf_reuse_t));
-    if (!g_tls_pf_win)   g_tls_pf_win   = (pf_reuse_t *)calloc(1, sizeof(pf_reuse_t));
+    if (!g_tls_pf_cur)   g_tls_pf_cur   = (pf_reuse_t *)pf_aligned_calloc(64, sizeof(pf_reuse_t));
+    if (!g_tls_pf_try)   g_tls_pf_try   = (pf_reuse_t *)pf_aligned_calloc(64, sizeof(pf_reuse_t));
+    if (!g_tls_pf_win)   g_tls_pf_win   = (pf_reuse_t *)pf_aligned_calloc(64, sizeof(pf_reuse_t));
     if (level <= 6 && !g_tls_pf_mf_id) g_tls_pf_mf_id = pf_mf_create(level, 16u * 1024u * 1024u);
     return g_tls_pf_cur && g_tls_pf_try && g_tls_pf_win && (level > 6 || g_tls_pf_mf_id);
 }
@@ -1636,11 +1636,11 @@ size_t paca_decompress(const uint8_t *src, size_t src_len,
     }
 
     if (!g_dec_reuse) {
-        g_dec_reuse = (paca_lz_reuse_t *)calloc(1, sizeof(paca_lz_reuse_t));
+        g_dec_reuse = (paca_lz_reuse_t *)pf_aligned_calloc(64, sizeof(paca_lz_reuse_t));
         if (!g_dec_reuse) return PACA_ERROR;
     }
     if (!g_dec_pf_reuse) {
-        g_dec_pf_reuse = (pf_reuse_t *)calloc(1, sizeof(pf_reuse_t));
+        g_dec_pf_reuse = (pf_reuse_t *)pf_aligned_calloc(64, sizeof(pf_reuse_t));
         if (!g_dec_pf_reuse) return PACA_ERROR;
     }
     reuse_reset_valid(g_dec_reuse);

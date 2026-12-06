@@ -47,27 +47,6 @@ struct pf_mf_ctx {
     uint32_t      *h4_fast;
 };
 
-static void *pf_aligned_calloc(size_t align, size_t size) {
-    size_t padded = (size + align - 1u) & ~(align - 1u);
-#ifdef _WIN32
-    void *ptr = _aligned_malloc(padded, align);
-    if (ptr) memset(ptr, 0, padded);
-    return ptr;
-#else
-    void *ptr = NULL;
-    if (posix_memalign(&ptr, align, padded) != 0) return NULL;
-    memset(ptr, 0, padded);
-    return ptr;
-#endif
-}
-static void pf_aligned_free(void *ptr) {
-#ifdef _WIN32
-    _aligned_free(ptr);
-#else
-    free(ptr);
-#endif
-}
-
 static inline uint32_t pf_match_len(const uint8_t *a, const uint8_t *b, uint32_t max_len) {
     uint32_t ml = 0;
     while (ml + 8u <= max_len) {

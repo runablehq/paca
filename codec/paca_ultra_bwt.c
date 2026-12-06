@@ -1143,14 +1143,14 @@ size_t paca_ultra_bwt_compress(const uint8_t *src, size_t src_len,
                                uint8_t *dst, size_t dst_cap) {
     if (!src || !dst || src_len == 0 || dst_cap < 32u) return 0;
 
-    ub_xwrt_dict_t *dict = (ub_xwrt_dict_t *)calloc(1, sizeof(ub_xwrt_dict_t));
+    ub_xwrt_dict_t *dict = (ub_xwrt_dict_t *)pf_aligned_calloc(32, sizeof(ub_xwrt_dict_t));
     if (!dict) return 0;
     bool use_xwrt = ub_xwrt_train(src, src_len, dict);
     uint8_t *tbuf = NULL;
     size_t tlen = src_len;
     if (use_xwrt) {
         tbuf = (uint8_t *)malloc(src_len * 2u + 64u);
-        if (!tbuf) { free(dict); return 0; }
+        if (!tbuf) { pf_aligned_free(dict); return 0; }
         tlen = ub_xwrt_encode(src, src_len, dict, tbuf);
         if (tlen == 0 || tlen * 100u >= src_len * 85u) {
             free(tbuf);
@@ -1163,33 +1163,33 @@ size_t paca_ultra_bwt_compress(const uint8_t *src, size_t src_len,
 
     size_t cpos = 0;
     size_t w1 = paca_uvarint_write(dst + cpos, dst_cap - cpos, (uint64_t)tlen);
-    if (!w1 || cpos + w1 + 1u > dst_cap) { free(tbuf); free(dict); return 0; }
+    if (!w1 || cpos + w1 + 1u > dst_cap) { free(tbuf); pf_aligned_free(dict); return 0; }
     cpos += w1;
     dst[cpos++] = use_xwrt ? 1u : 0u;
     if (use_xwrt) {
         size_t db = ub_xwrt_pack_dict(dict, dst + cpos, dst_cap - cpos);
-        if (db == 0) { free(tbuf); free(dict); return 0; }
+        if (db == 0) { free(tbuf); pf_aligned_free(dict); return 0; }
         cpos += db;
     }
 
     size_t nblk = (tlen + UB_BWT_BLK_MAX - 1u) / UB_BWT_BLK_MAX;
-    if (cpos + 4u > dst_cap) { free(tbuf); free(dict); return 0; }
+    if (cpos + 4u > dst_cap) { free(tbuf); pf_aligned_free(dict); return 0; }
     paca_write_le32(dst + cpos, (uint32_t)nblk);
     cpos += 4u;
 
     size_t max_blen = (tlen < UB_BWT_BLK_MAX) ? tlen : UB_BWT_BLK_MAX;
     uint8_t *bwt_buf = (uint8_t *)malloc(max_blen + 64u);
-    if (!bwt_buf) { free(tbuf); free(dict); return 0; }
+    if (!bwt_buf) { free(tbuf); pf_aligned_free(dict); return 0; }
 
     for (size_t b = 0; b < nblk; b++) {
         size_t boff = b * UB_BWT_BLK_MAX;
         uint32_t blen = (uint32_t)((tlen - boff < UB_BWT_BLK_MAX) ? (tlen - boff) : UB_BWT_BLK_MAX);
         uint32_t ms[UB_BWT_CHAINS];
         if (!ub_bwt_forward_rev16(s2_in + boff, blen, bwt_buf, ms)) {
-            free(bwt_buf); free(tbuf); free(dict); return 0;
+            free(bwt_buf); free(tbuf); pf_aligned_free(dict); return 0;
         }
         if (cpos + 4u + UB_BWT_CHAINS * 4u > dst_cap) {
-            free(bwt_buf); free(tbuf); free(dict); return 0;
+            free(bwt_buf); free(tbuf); pf_aligned_free(dict); return 0;
         }
         paca_write_le32(dst + cpos, blen);
         cpos += 4u;
@@ -1201,14 +1201,14 @@ size_t paca_ultra_bwt_compress(const uint8_t *src, size_t src_len,
             size_t s0 = ((uint64_t)sl * blen) / UB_BWT_SLICES;
             size_t s1 = ((uint64_t)(sl + 1u) * blen) / UB_BWT_SLICES;
             size_t sn = ub_s3_encode_slice(bwt_buf + s0, s1 - s0, dst + cpos, dst_cap - cpos);
-            if (sn == 0) { free(bwt_buf); free(tbuf); free(dict); return 0; }
+            if (sn == 0) { free(bwt_buf); free(tbuf); pf_aligned_free(dict); return 0; }
             cpos += sn;
         }
     }
 
     free(bwt_buf);
     free(tbuf);
-    free(dict);
+    pf_aligned_free(dict);
     return cpos;
 }
 
@@ -1227,18 +1227,18 @@ size_t paca_ultra_bwt_decompress(const uint8_t *src, size_t src_len,
 
     ub_xwrt_dict_t *dd = NULL;
     if (r_xw) {
-        dd = (ub_xwrt_dict_t *)calloc(1, sizeof(ub_xwrt_dict_t));
+        dd = (ub_xwrt_dict_t *)pf_aligned_calloc(32, sizeof(ub_xwrt_dict_t));
         if (!dd) return PACA_ERROR;
         size_t dn = ub_xwrt_unpack_dict(src + rp, src_len - rp, dd);
-        if (dn == PACA_ERROR) { free(dd); return PACA_ERROR; }
+        if (dn == PACA_ERROR) { pf_aligned_free(dd); return PACA_ERROR; }
         rp += dn;
     }
 
-    if (rp + 4u > src_len) { free(dd); return PACA_ERROR; }
+    if (rp + 4u > src_len) { pf_aligned_free(dd); return PACA_ERROR; }
     uint32_t r_nblk = paca_read_le32(src + rp);
     rp += 4u;
     uint64_t exp_nblk = (r_tlen + UB_BWT_BLK_MAX - 1u) / UB_BWT_BLK_MAX;
-    if ((uint64_t)r_nblk != exp_nblk) { free(dd); return PACA_ERROR; }
+    if ((uint64_t)r_nblk != exp_nblk) { pf_aligned_free(dd); return PACA_ERROR; }
 
     uint8_t *t_out = r_xw ? (uint8_t *)malloc((size_t)r_tlen + 64u) : dst;
     size_t max_blen = (r_tlen < UB_BWT_BLK_MAX) ? (size_t)r_tlen : UB_BWT_BLK_MAX;
@@ -1246,7 +1246,7 @@ size_t paca_ultra_bwt_decompress(const uint8_t *src, size_t src_len,
     if (!t_out || !b_tmp) {
         if (r_xw) free(t_out);
         free(b_tmp);
-        free(dd);
+        pf_aligned_free(dd);
         return PACA_ERROR;
     }
 
@@ -1275,7 +1275,7 @@ size_t paca_ultra_bwt_decompress(const uint8_t *src, size_t src_len,
     if (r_xw) {
         size_t out_n = ub_xwrt_decode(t_out, (size_t)r_tlen, dd, dst, orig_len);
         free(t_out);
-        free(dd);
+        pf_aligned_free(dd);
         if (out_n != orig_len) return PACA_ERROR;
     }
     return orig_len;
@@ -1283,6 +1283,6 @@ size_t paca_ultra_bwt_decompress(const uint8_t *src, size_t src_len,
 fail:
     free(b_tmp);
     if (r_xw) free(t_out);
-    free(dd);
+    pf_aligned_free(dd);
     return PACA_ERROR;
 }

@@ -1309,7 +1309,7 @@ static size_t ul_encode_block(ul_mf_t *mf, ul_mod_t *mod, ul_dp_node_t *dp, cons
     ul_refine_dp_cost(&cm, buf, blk_off, mod->rep[0], seqs, nseq, tail_ll);
     nseq = ul_dp_parse_exact(mf, buf, blk_off, blen, mod->rep, &cm, dp, rev, seqs, &tail_ll, next_rep);
 
-    ul_mod_t *mod_bak = (ul_mod_t *)malloc(sizeof(ul_mod_t));
+    ul_mod_t *mod_bak = (ul_mod_t *)pf_aligned_calloc(32, sizeof(ul_mod_t));
     if (!mod_bak) return 0;
     memcpy(mod_bak, mod, sizeof(ul_mod_t));
 
@@ -1432,7 +1432,7 @@ static size_t ul_encode_block(ul_mf_t *mf, ul_mod_t *mod, ul_dp_node_t *dp, cons
 
     if (!ok || p >= blen + 1u) {
         memcpy(mod, mod_bak, sizeof(ul_mod_t));
-        free(mod_bak);
+        pf_aligned_free(mod_bak);
         if (blen + 1u > dst_cap) return 0;
         dst[0] = 0u;
         memcpy(dst + 1, buf + blk_off, blen);
@@ -1440,7 +1440,7 @@ static size_t ul_encode_block(ul_mf_t *mf, ul_mod_t *mod, ul_dp_node_t *dp, cons
     }
     if (restore_after) memcpy(mod, mod_bak, sizeof(ul_mod_t));
     else memcpy(mod->rep, next_rep, 16);
-    free(mod_bak);
+    pf_aligned_free(mod_bak);
     return p;
 }
 
@@ -1476,7 +1476,7 @@ size_t paca_ultra_lz_compress(const uint8_t *src, size_t src_len,
     }
 
     ul_mf_t *mf = ul_mf_create(src_len, max_blk);
-    ul_mod_t *mod = (ul_mod_t *)calloc(1, sizeof(ul_mod_t));
+    ul_mod_t *mod = (ul_mod_t *)pf_aligned_calloc(32, sizeof(ul_mod_t));
     ul_dp_node_t *dp = (ul_dp_node_t *)malloc((max_blk + 16u) * sizeof(ul_dp_node_t));
     ul_seq_t *seqs = (ul_seq_t *)malloc((max_blk + 16u) * sizeof(ul_seq_t));
     ul_dp_rev_t rev;
@@ -1494,7 +1494,7 @@ size_t paca_ultra_lz_compress(const uint8_t *src, size_t src_len,
 
     if (!mf || !mod || !dp || !seqs || !rev.rmpos || !rev.rml || !rev.rdist || !rev.rdc || !rb_buf || !w16) {
         free(w16); free(rb_buf); free(rev.rmpos); free(rev.rml); free(rev.rdist); free(rev.rdc);
-        free(seqs); free(dp); free(mod); ul_mf_destroy(mf);
+        free(seqs); free(dp); pf_aligned_free(mod); ul_mf_destroy(mf);
         free(offs); free(inc); free(bcj_bm); free(work);
         return 0;
     }
@@ -1525,14 +1525,14 @@ size_t paca_ultra_lz_compress(const uint8_t *src, size_t src_len,
 
     free(w16); free(rb_buf); free(sv_lit.buf); free(sv_seq.buf);
     free(rev.rmpos); free(rev.rml); free(rev.rdist); free(rev.rdc);
-    free(seqs); free(dp); free(mod); ul_mf_destroy(mf);
+    free(seqs); free(dp); pf_aligned_free(mod); ul_mf_destroy(mf);
     free(offs); free(inc); free(bcj_bm); free(work);
     return p;
 
 fail:
     free(w16); free(rb_buf); free(sv_lit.buf); free(sv_seq.buf);
     free(rev.rmpos); free(rev.rml); free(rev.rdist); free(rev.rdc);
-    free(seqs); free(dp); free(mod); ul_mf_destroy(mf);
+    free(seqs); free(dp); pf_aligned_free(mod); ul_mf_destroy(mf);
     free(offs); free(inc); free(bcj_bm); free(work);
     return 0;
 }
@@ -1560,7 +1560,7 @@ size_t paca_ultra_lz_decompress(const uint8_t *src, size_t src_len,
         p += bbytes;
     }
 
-    ul_mod_t *mod = (ul_mod_t *)calloc(1, sizeof(ul_mod_t));
+    ul_mod_t *mod = (ul_mod_t *)pf_aligned_calloc(32, sizeof(ul_mod_t));
     if (!mod) return PACA_ERROR;
     ul_mod_init(mod);
     const int rate_s = 5;
@@ -1569,28 +1569,28 @@ size_t paca_ultra_lz_decompress(const uint8_t *src, size_t src_len,
     for (uint64_t b = 0; b < nblk; b++) {
         uint64_t bl64 = 0;
         r = paca_uvarint_read(src + p, src_len - p, &bl64);
-        if (!r || bl64 == 0 || bl64 > orig_len - gp) { free(mod); return PACA_ERROR; }
+        if (!r || bl64 == 0 || bl64 > orig_len - gp) { pf_aligned_free(mod); return PACA_ERROR; }
         p += r;
         size_t blen = (size_t)bl64;
-        if (p >= src_len) { free(mod); return PACA_ERROR; }
+        if (p >= src_len) { pf_aligned_free(mod); return PACA_ERROR; }
         uint8_t flags = src[p++];
         if (flags == 0u) {
-            if (blen > src_len - p) { free(mod); return PACA_ERROR; }
+            if (blen > src_len - p) { pf_aligned_free(mod); return PACA_ERROR; }
             memcpy(dst + gp, src + p, blen);
             p += blen;
             gp += blen;
             continue;
         }
-        if ((flags & 1u) == 0u || (flags & ~31u) != 0u) { free(mod); return PACA_ERROR; }
+        if ((flags & 1u) == 0u || (flags & ~31u) != 0u) { pf_aligned_free(mod); return PACA_ERROR; }
 
         bool is_pb2 = (flags & 2u) != 0u;
         int  lmode  = (flags >> 2) & 3;
-        if (lmode > 2) { free(mod); return PACA_ERROR; }
+        if (lmode > 2) { pf_aligned_free(mod); return PACA_ERROR; }
         bool restore_after = (flags & 16u) != 0u;
         ul_mod_t *mod_bak = NULL;
         if (restore_after) {
-            mod_bak = (ul_mod_t *)malloc(sizeof(ul_mod_t));
-            if (!mod_bak) { free(mod); return PACA_ERROR; }
+            mod_bak = (ul_mod_t *)pf_aligned_calloc(32, sizeof(ul_mod_t));
+            if (!mod_bak) { pf_aligned_free(mod); return PACA_ERROR; }
             memcpy(mod_bak, mod, sizeof(ul_mod_t));
         }
 
@@ -1762,18 +1762,18 @@ size_t paca_ultra_lz_decompress(const uint8_t *src, size_t src_len,
             goto fail_blk;
         }
 
-        if (restore_after) { memcpy(mod, mod_bak, sizeof(ul_mod_t)); free(mod_bak); }
+        if (restore_after) { memcpy(mod, mod_bak, sizeof(ul_mod_t)); pf_aligned_free(mod_bak); }
         else memcpy(mod->rep, rep, 16);
         continue;
 
 fail_blk:
-        free(mod_bak);
-        free(mod);
+        pf_aligned_free(mod_bak);
+        pf_aligned_free(mod);
         return PACA_ERROR;
     }
 
-    if (gp != orig_len || p != src_len) { free(mod); return PACA_ERROR; }
+    if (gp != orig_len || p != src_len) { pf_aligned_free(mod); return PACA_ERROR; }
     if (has_bcj) ul_x86_bcj_inverse_all(dst, orig_len, bcj_bm);
-    free(mod);
+    pf_aligned_free(mod);
     return orig_len;
 }

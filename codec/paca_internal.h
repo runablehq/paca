@@ -6,6 +6,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* ============================================================================
@@ -49,6 +50,29 @@
 #  define PACA_THREAD_LOCAL   _Thread_local
 #  define PACA_ALIGN(n)       __attribute__((aligned(n)))
 #endif
+
+/* Zeroed heap block aligned to `align`; release it with pf_aligned_free().
+ * Use for any heap object whose type has a PACA_ALIGN member. */
+static inline void *pf_aligned_calloc(size_t align, size_t size) {
+    size_t padded = (size + align - 1u) & ~(align - 1u);
+#ifdef _WIN32
+    void *ptr = _aligned_malloc(padded, align);
+    if (ptr) memset(ptr, 0, padded);
+    return ptr;
+#else
+    void *ptr = NULL;
+    if (posix_memalign(&ptr, align, padded) != 0) return NULL;
+    memset(ptr, 0, padded);
+    return ptr;
+#endif
+}
+static inline void pf_aligned_free(void *ptr) {
+#ifdef _WIN32
+    _aligned_free(ptr);
+#else
+    free(ptr);
+#endif
+}
 
 static inline int paca_ctz32(uint32_t x) {
 #if defined(_MSC_VER) && !defined(__clang__)

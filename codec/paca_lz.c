@@ -90,9 +90,9 @@ static bool ensure_lz_enc_scr(size_t len) {
     for (int b = 0; b < 8; b++) free(g_enc.g_bank[b]);
     free(g_enc.g_u16);
     free(g_enc.g_prev_lb);
-    free(g_enc.win_o0); free(g_enc.win_o1); free(g_enc.tmp_o1);
-    free(g_enc.win_o15); free(g_enc.tmp_o15);
-    free(g_enc.win_gj); free(g_enc.tmp_gj);
+    pf_aligned_free(g_enc.win_o0); pf_aligned_free(g_enc.win_o1); pf_aligned_free(g_enc.tmp_o1);
+    pf_aligned_free(g_enc.win_o15); pf_aligned_free(g_enc.tmp_o15);
+    pf_aligned_free(g_enc.win_gj); pf_aligned_free(g_enc.tmp_gj);
     memset(&g_enc, 0, sizeof(g_enc));
 
     g_enc.seqs     = (paca_mf_seq_t *)malloc(nseq_cap * sizeof(paca_mf_seq_t));
@@ -113,13 +113,13 @@ static bool ensure_lz_enc_scr(size_t len) {
     for (int b = 0; b < 8; b++) g_enc.g_bank[b] = (uint8_t *)malloc(nl + 16u);
     g_enc.g_u16     = (uint16_t *)malloc((nl + 16u) * sizeof(uint16_t));
     g_enc.g_prev_lb = (uint8_t *)malloc(nl + 16u);
-    g_enc.win_o0    = (paca_tans_o0_cache_t *)calloc(1, sizeof(paca_tans_o0_cache_t));
-    g_enc.win_o1   = (paca_tans_o1_cache_t *)calloc(1, sizeof(paca_tans_o1_cache_t));
-    g_enc.tmp_o1   = (paca_tans_o1_cache_t *)calloc(1, sizeof(paca_tans_o1_cache_t));
-    g_enc.win_o15  = (paca_tans_o15_cache_t *)calloc(1, sizeof(paca_tans_o15_cache_t));
-    g_enc.tmp_o15  = (paca_tans_o15_cache_t *)calloc(1, sizeof(paca_tans_o15_cache_t));
-    g_enc.win_gj   = (paca_tans_gram_cache_t *)calloc(1, sizeof(paca_tans_gram_cache_t));
-    g_enc.tmp_gj   = (paca_tans_gram_cache_t *)calloc(1, sizeof(paca_tans_gram_cache_t));
+    g_enc.win_o0    = (paca_tans_o0_cache_t *)pf_aligned_calloc(64, sizeof(paca_tans_o0_cache_t));
+    g_enc.win_o1   = (paca_tans_o1_cache_t *)pf_aligned_calloc(64, sizeof(paca_tans_o1_cache_t));
+    g_enc.tmp_o1   = (paca_tans_o1_cache_t *)pf_aligned_calloc(64, sizeof(paca_tans_o1_cache_t));
+    g_enc.win_o15  = (paca_tans_o15_cache_t *)pf_aligned_calloc(64, sizeof(paca_tans_o15_cache_t));
+    g_enc.tmp_o15  = (paca_tans_o15_cache_t *)pf_aligned_calloc(64, sizeof(paca_tans_o15_cache_t));
+    g_enc.win_gj   = (paca_tans_gram_cache_t *)pf_aligned_calloc(64, sizeof(paca_tans_gram_cache_t));
+    g_enc.tmp_gj   = (paca_tans_gram_cache_t *)pf_aligned_calloc(64, sizeof(paca_tans_gram_cache_t));
 
     if (!g_enc.seqs || !g_enc.lit_main || !g_enc.al4_s || !g_enc.al2_s || !g_enc.rb_buf ||
         !g_enc.lit_best || !g_enc.lit_try || !g_enc.g_hi || !g_enc.g_u16 || !g_enc.g_prev_lb ||

@@ -186,7 +186,7 @@ static bool pf_ensure_enc_scr(size_t len) {
     free(g_pf_enc.tans_bits); free(g_pf_enc.tans_nb);
     free(g_pf_enc.ex_bits);   free(g_pf_enc.ex_nb);
     free(g_pf_enc.lane_out);
-    free(g_pf_enc.win_o0); free(g_pf_enc.win_o1); free(g_pf_enc.tmp_o1);
+    pf_aligned_free(g_pf_enc.win_o0); pf_aligned_free(g_pf_enc.win_o1); pf_aligned_free(g_pf_enc.tmp_o1);
     memset(&g_pf_enc, 0, sizeof(g_pf_enc));
 
     g_pf_enc.seqs      = (pf_mf_seq_t *)malloc(nseq_cap * sizeof(pf_mf_seq_t));
@@ -208,9 +208,9 @@ static bool pf_ensure_enc_scr(size_t len) {
     g_pf_enc.ex_bits   = (uint64_t *)malloc(max_lane * sizeof(uint64_t));
     g_pf_enc.ex_nb     = (uint8_t *)malloc(max_lane);
     g_pf_enc.lane_out  = (uint8_t *)malloc(lane_cap);
-    g_pf_enc.win_o0    = (paca_tans_o0_cache_t *)calloc(1, sizeof(paca_tans_o0_cache_t));
-    g_pf_enc.win_o1    = (paca_tans_o1_cache_t *)calloc(1, sizeof(paca_tans_o1_cache_t));
-    g_pf_enc.tmp_o1    = (paca_tans_o1_cache_t *)calloc(1, sizeof(paca_tans_o1_cache_t));
+    g_pf_enc.win_o0    = (paca_tans_o0_cache_t *)pf_aligned_calloc(64, sizeof(paca_tans_o0_cache_t));
+    g_pf_enc.win_o1    = (paca_tans_o1_cache_t *)pf_aligned_calloc(64, sizeof(paca_tans_o1_cache_t));
+    g_pf_enc.tmp_o1    = (paca_tans_o1_cache_t *)pf_aligned_calloc(64, sizeof(paca_tans_o1_cache_t));
 
     if (!g_pf_enc.seqs || !g_pf_enc.lit_buf || !g_pf_enc.lit_best || !g_pf_enc.lit_try ||
         !g_pf_enc.ll_sym || !g_pf_enc.ml_sym || !g_pf_enc.of_sym ||
