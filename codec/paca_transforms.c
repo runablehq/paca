@@ -688,7 +688,7 @@ void paca_arm64_bcj_inverse_gated(uint8_t *buf, size_t len,
  * 3. 100% Bijective LZMA x86-64 E8/E9 BCJ + NEON 16B Fast-Skip (3.2-30.6 GB/s)
  * ============================================================================ */
 
-static void x86_bcj_lzma_exact(uint8_t *data, size_t size, uint32_t ip, int encoding) {
+static void x86_bcj_lzma_exact(uint8_t *data, size_t size, uint32_t ip, int encoding, int legacy) {
     static const uint8_t kMaskToAllowed[8] = {1, 1, 1, 0, 1, 0, 0, 0};
     static const uint8_t kMaskToBitNum[8]  = {0, 1, 2, 2, 3, 3, 3, 3};
     if (size < 5u) return;
@@ -721,7 +721,11 @@ static void x86_bcj_lzma_exact(uint8_t *data, size_t size, uint32_t ip, int enco
             mask = (mask << (d - 1u)) & 7u;
             if (mask != 0u) {
                 uint8_t b = data[pos + 4u - kMaskToBitNum[mask]];
-                if (!kMaskToAllowed[mask] || (b != 0x00u && b != 0xFFu)) {
+                /* Skip when the protected byte is 0x00/0xFF (LZMA SDK / xz). Streams
+                 * written up to v4 (PACA_TRANS_X86_BCJ_LEGACY) used the inverted test,
+                 * which is not invertible; it is kept only to decode them as before. */
+                bool skip = legacy ? (b != 0x00u && b != 0xFFu) : (b == 0x00u || b == 0xFFu);
+                if (!kMaskToAllowed[mask] || skip) {
                     prev_pos = pos;
                     mask = (mask << 1) | 1u;
                     pos++;
@@ -734,10 +738,14 @@ static void x86_bcj_lzma_exact(uint8_t *data, size_t size, uint32_t ip, int enco
             uint32_t src = ((uint32_t)msb << 24) | ((uint32_t)data[pos + 3u] << 16) |
                            ((uint32_t)data[pos + 2u] << 8) | (uint32_t)data[pos + 1u];
             uint32_t dest;
-            for (;;) {
+            for (int pass = 0; ; pass++) {
                 if (encoding) dest = src + (ip + (uint32_t)pos + 5u);
                 else          dest = src - (ip + (uint32_t)pos + 5u);
-                if (mask == 0u) break;
+                /* The second pass leaves the complement of the protected byte in the
+                 * tested byte, so it always ends the loop unless that byte was
+                 * 0x00/0xFF; only the legacy test lets such a byte through, and the
+                 * loop then never ends. Stopping after two passes changes nothing else. */
+                if (mask == 0u || pass == 1) break;
                 uint32_t idx = kMaskToBitNum[mask];
                 uint8_t b = (uint8_t)(dest >> (24u - idx * 8u));
                 if (b != 0x00u && b != 0xFFu) break;
@@ -776,12 +784,17 @@ bool paca_x86_bcj_detect(const uint8_t *in, size_t len) {
 
 void paca_x86_bcj_forward(const uint8_t *in, uint8_t *out, size_t len, uint32_t base_pc) {
     if (in != out) memcpy(out, in, len);
-    x86_bcj_lzma_exact(out, len, base_pc, 1);
+    x86_bcj_lzma_exact(out, len, base_pc, 1, 0);
 }
 
 void paca_x86_bcj_inverse(const uint8_t *in, uint8_t *out, size_t len, uint32_t base_pc) {
     if (in != out) memcpy(out, in, len);
-    x86_bcj_lzma_exact(out, len, base_pc, 0);
+    x86_bcj_lzma_exact(out, len, base_pc, 0, 0);
+}
+
+void paca_x86_bcj_inverse_legacy(const uint8_t *in, uint8_t *out, size_t len, uint32_t base_pc) {
+    if (in != out) memcpy(out, in, len);
+    x86_bcj_lzma_exact(out, len, base_pc, 0, 1);
 }
 
 /* ============================================================================

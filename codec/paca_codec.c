@@ -1607,6 +1607,11 @@ static void flush_bcj_run(uint8_t *dst, bcj_run_t *run) {
             paca_x86_bcj_inverse(dst + run->blks[i].off, dst + run->blks[i].off,
                                  run->blks[i].len, (uint32_t)run->blks[i].off);
         }
+    } else if (run->type == PACA_TRANS_X86_BCJ_LEGACY) {
+        for (size_t i = 0; i < run->count; i++) {
+            paca_x86_bcj_inverse_legacy(dst + run->blks[i].off, dst + run->blks[i].off,
+                                        run->blks[i].len, (uint32_t)run->blks[i].off);
+        }
     }
     run->type = 0;
     run->count = 0;
@@ -1716,7 +1721,8 @@ size_t paca_decompress(const uint8_t *src, size_t src_len,
                                                 blk_dst, hist_avail, raw_len) == PACA_ERROR) {
                     free(bcj_run.blks); return PACA_ERROR;
                 }
-            } else if (trans_id == PACA_TRANS_ARM64_BCJ || trans_id == PACA_TRANS_X86_BCJ) {
+            } else if (trans_id == PACA_TRANS_ARM64_BCJ || trans_id == PACA_TRANS_X86_BCJ ||
+                       trans_id == PACA_TRANS_X86_BCJ_LEGACY) {
                 gram_valid = false; gram_used = 0;
                 if (bcj_run.type != trans_id || !has_hist) {
                     flush_bcj_run(dst, &bcj_run);
@@ -1818,7 +1824,8 @@ size_t paca_decompress(const uint8_t *src, size_t src_len,
                                            blk_dst, hist_avail, raw_len) == PACA_ERROR) {
                     free(bcj_run.blks); return PACA_ERROR;
                 }
-            } else if (trans_id == PACA_TRANS_ARM64_BCJ || trans_id == PACA_TRANS_X86_BCJ) {
+            } else if (trans_id == PACA_TRANS_ARM64_BCJ || trans_id == PACA_TRANS_X86_BCJ ||
+                       trans_id == PACA_TRANS_X86_BCJ_LEGACY) {
                 if (bcj_run.type != trans_id || !has_hist) {
                     flush_bcj_run(dst, &bcj_run);
                     bcj_run.type = trans_id;

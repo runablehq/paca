@@ -171,8 +171,9 @@ enum {
     PACA_TRANS_ID        = 0,
     PACA_TRANS_GRAM512   = 1, /* Generalized Gram512/1024/2048 (up to 2048 toks, 32 KiB L1D NEON) */
     PACA_TRANS_ARM64_BCJ = 2, /* Auto-gated 16 KiB sub-block ARM64 BL+B+ADRP BCJ */
-    PACA_TRANS_X86_BCJ   = 3, /* Exact bijective LZMA x86-64 E8/E9 BCJ + NEON fast-skip */
-    PACA_TRANS_COLALG    = 4  /* Direction B width-W column filter */
+    PACA_TRANS_X86_BCJ_LEGACY = 3, /* Decode only: x86 BCJ with the inverted skip test written up to v4 */
+    PACA_TRANS_COLALG    = 4, /* Direction B width-W column filter */
+    PACA_TRANS_X86_BCJ   = 5  /* Exact bijective LZMA x86-64 E8/E9 BCJ + NEON fast-skip */
 };
 
 /* blk_hdr flags for PACA_BLK_LZ */
@@ -816,6 +817,7 @@ void paca_arm64_bcj_inverse_gated(uint8_t *buf, size_t len,
 bool paca_x86_bcj_detect(const uint8_t *in, size_t len);
 void paca_x86_bcj_forward(const uint8_t *in, uint8_t *out, size_t len, uint32_t base_pc);
 void paca_x86_bcj_inverse(const uint8_t *in, uint8_t *out, size_t len, uint32_t base_pc);
+void paca_x86_bcj_inverse_legacy(const uint8_t *in, uint8_t *out, size_t len, uint32_t base_pc);
 
 /* Generalized Gram512/1024/2048 Pre-Transform (up to 2048 toks, 32 KiB L1D NEON @ 4.6-5.6 GB/s) */
 typedef struct {
