@@ -211,7 +211,7 @@ L_norep_small_dist:
     b.hs    L_norep_dist16_17
     ldr     q0, [x22]
     ldr     q1, [x19, x14, lsl #4]
-    tbl.16b v0, { v0 }, v1
+    tbl v0.16b, { v0.16b }, v1.16b
     str     q0, [x9]
     cmp     w16, #16
     b.ls    L_norep_sd_done
@@ -301,7 +301,7 @@ L_norep_ml_wc16:
 L_norep_ml_small:
     ldr     q0, [x22]
     ldr     q1, [x19, x14, lsl #4]
-    tbl.16b v0, { v0 }, v1
+    tbl v0.16b, { v0.16b }, v1.16b
     ldrb    w17, [x20, x14]
 L_norep_ml_sloop:
     str     q0, [x9]
@@ -408,7 +408,7 @@ L_nhi_small_or_far:
     b.hs    L_nhi_dist16_17
     ldr     q0, [x22]
     ldr     q1, [x19, x14, lsl #4]
-    tbl.16b v0, { v0 }, v1
+    tbl v0.16b, { v0.16b }, v1.16b
     str     q0, [x9]
     cmp     w16, #16
     b.ls    L_nhi_sd_done
@@ -571,7 +571,7 @@ L_nhi_ml_wc16:
 L_nhi_ml_small:
     ldr     q0, [x22]
     ldr     q1, [x19, x14, lsl #4]
-    tbl.16b v0, { v0 }, v1
+    tbl v0.16b, { v0.16b }, v1.16b
     ldrb    w17, [x20, x14]
 L_nhi_ml_sloop:
     str     q0, [x9]
@@ -779,7 +779,7 @@ L_rep_small_dist:
     b.hs    L_rep_dist16_17
     ldr     q0, [x22]
     ldr     q1, [x19, x14, lsl #4]
-    tbl.16b v0, { v0 }, v1
+    tbl v0.16b, { v0.16b }, v1.16b
     str     q0, [x9]
     cmp     w16, #16
     b.ls    L_rep_sd_done
@@ -869,7 +869,7 @@ L_rep_ml_wc16:
 L_rep_ml_small:
     ldr     q0, [x22]
     ldr     q1, [x19, x14, lsl #4]
-    tbl.16b v0, { v0 }, v1
+    tbl v0.16b, { v0.16b }, v1.16b
     ldrb    w17, [x20, x14]
 L_rep_ml_sloop:
     str     q0, [x9]
